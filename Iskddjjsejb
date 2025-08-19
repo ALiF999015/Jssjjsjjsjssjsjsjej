@@ -1,0 +1,348 @@
+-- 🔥 FIER MINI FINAL SAFE v2.7.1 (UI + Draggable HUD + Splash by Rey)
+
+local player = game.Players.LocalPlayer
+local checkpoints = workspace:WaitForChild("Checkpoints")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+_G.lastStage = _G.lastStage or 0
+_G.autoWalkEnabled = false
+
+-- ======================
+-- 🛡️ Anti Kick
+-- ======================
+local mt = getrawmetatable(game)
+setreadonly(mt, false)
+local old = mt.__namecall
+mt.__namecall = newcclosure(function(self, ...)
+    if tostring(self) == "Kick" or getnamecallmethod() == "Kick" then
+        return nil
+    end
+    return old(self, ...)
+end)
+
+-- ======================
+-- ❤️ GodMode
+-- ======================
+local function godMode(char)
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.Name = "God"
+        hum.Health = 999999
+        hum.MaxHealth = 999999
+    end
+end
+
+RunService.Heartbeat:Connect(function()
+    local char = player.Character
+    if char then
+        local hum = char:FindFirstChild("God")
+        if hum then hum.Health = 999999 end
+    end
+end)
+
+-- ======================
+-- 💾 Auto Save Checkpoint
+-- ======================
+RunService.Heartbeat:Connect(function()
+    local char = player.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    for i = 0, 250 do
+        local cp = checkpoints:FindFirstChild(tostring(i))
+        if cp and (char.HumanoidRootPart.Position - cp.Position).Magnitude < 10 then
+            _G.lastStage = i
+        end
+    end
+end)
+
+-- ======================
+-- 🚶 Auto Walk
+-- ======================
+local function autoWalk()
+    _G.autoWalkEnabled = true
+    local char = player.Character or player.CharacterAdded:Wait()
+    local humrp = char:WaitForChild("HumanoidRootPart")
+    for i = _G.lastStage, 250 do
+        if not _G.autoWalkEnabled then break end
+        local cp = checkpoints:FindFirstChild(tostring(i))
+        if cp then
+            local goal = {CFrame = CFrame.new(cp.Position + Vector3.new(0, 4, 0))}
+            local tween = TweenService:Create(humrp, TweenInfo.new(3.5, Enum.EasingStyle.Linear), goal)
+            tween:Play()
+            tween.Completed:Wait()
+            task.wait(0.3)
+        end
+    end
+    _G.autoWalkEnabled = false
+end
+
+-- ======================
+-- ❌ Hapus Killbrick
+-- ======================
+for _, v in ipairs(workspace:GetDescendants()) do
+    if v:IsA("BasePart") and (v.BrickColor == BrickColor.Red() or v.Name:lower():find("kill") or v.Name:lower():find("lava") or v.Name:lower():find("death")) then
+        pcall(function() v.CanTouch = false v.CanCollide = false end)
+    end
+end
+
+-- ======================
+-- 📦 Fungsi draggable (untuk frame/HUD)
+-- ======================
+local function makeDraggable(frame)
+    local dragging, dragInput, dragStart, startPos
+    frame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = frame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+    frame.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(
+                startPos.X.Scale, startPos.X.Offset + delta.X,
+                startPos.Y.Scale, startPos.Y.Offset + delta.Y
+            )
+        end
+    end)
+end
+
+-- ======================
+-- ✨ Splash (muncul pas script diload)
+-- ======================
+local function showSplash()
+    -- Pastikan PlayerGui ada
+    local playerGui = player:WaitForChild("PlayerGui")
+
+    -- ScreenGui container
+    local splashGui = Instance.new("ScreenGui")
+    splashGui.Name = "ReySplash"
+    splashGui.ResetOnSpawn = false
+    splashGui.Parent = playerGui
+
+    -- Fullscreen frame (biru muda transparan)
+    local frame = Instance.new("Frame", splashGui)
+    frame.Size = UDim2.new(1, 0, 1, 0)
+    frame.Position = UDim2.new(0, 0, 0, 0)
+    frame.BackgroundColor3 = Color3.fromRGB(173, 216, 230) -- light blue
+    frame.BackgroundTransparency = 0.45
+    frame.BorderSizePixel = 0
+
+    -- Center container
+    local center = Instance.new("Frame", frame)
+    center.Size = UDim2.new(0, 420, 0, 120)
+    center.Position = UDim2.new(0.5, 0, 0.5, 0)
+    center.AnchorPoint = Vector2.new(0.5, 0.5)
+    center.BackgroundTransparency = 1
+
+    -- Title / Label
+    local label = Instance.new("TextLabel", center)
+    label.Size = UDim2.new(1, 0, 1, 0)
+    label.Position = UDim2.new(0, 0, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = "created by Rey_Script\nDiscord: UdinPeot"
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 20
+    label.TextWrapped = true
+    label.TextYAlignment = Enum.TextYAlignment.Center
+    label.TextXAlignment = Enum.TextXAlignment.Center
+    label.TextTransparency = 0
+
+    -- small rounded background behind text (subtle)
+    local bg = Instance.new("Frame", center)
+    bg.Size = UDim2.new(1, 0, 1, 0)
+    bg.Position = UDim2.new(0, 0, 0, 0)
+    bg.AnchorPoint = Vector2.new(0.5, 0.5)
+    bg.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    bg.BackgroundTransparency = 0.6
+    bg.BorderSizePixel = 0
+    bg.ZIndex = label.ZIndex - 1
+    bg.Position = bg.Position
+    local bgCorner = Instance.new("UICorner", bg)
+    bgCorner.CornerRadius = UDim.new(0, 10)
+
+    -- Ensure label in front
+    label.ZIndex = 5
+    center.ZIndex = 5
+
+    -- Star effects (text-based stars) - muncul acak lalu memudar
+    for i = 1, 14 do
+        task.spawn(function()
+            local star = Instance.new("TextLabel", frame)
+            star.Size = UDim2.new(0, 24, 0, 24)
+            star.BackgroundTransparency = 1
+            star.Text = "✦"
+            star.Font = Enum.Font.Gotham
+            star.TextSize = 20
+            star.TextColor3 = Color3.new(1, 1, 1) -- putih
+            star.TextTransparency = 1 -- mulai tersembunyi
+            star.AnchorPoint = Vector2.new(0.5, 0.5)
+            -- posisi acak di layar
+            local x = math.random(0, 100) / 100
+            local y = math.random(0, 100) / 100
+            star.Position = UDim2.new(x, 0, y, 0)
+
+            -- random delay sebelum muncul agar efek menyebar
+            task.wait(math.random(1, 30) / 30)
+
+            -- tampil dan sedikit bergerak + scale
+            local appear = TweenService:Create(star, TweenInfo.new(0.45, Enum.EasingStyle.Quad), {
+                TextTransparency = 0,
+                Position = UDim2.new(math.clamp(x + (math.random(-20,20)/1000),0,1), 0, math.clamp(y + (math.random(-20,20)/1000),0,1), 0),
+                TextSize = 26
+            })
+            appear:Play()
+            appear.Completed:Wait()
+
+            task.wait(0.35 + math.random(0, 40)/100)
+
+            -- fade out
+            local fade = TweenService:Create(star, TweenInfo.new(0.8, Enum.EasingStyle.Quad), {
+                TextTransparency = 1,
+                TextSize = 12
+            })
+            fade:Play()
+            fade.Completed:Wait()
+            star:Destroy()
+        end)
+    end
+
+    -- Hilang setelah 5 detik (tween fade out)
+    task.spawn(function()
+        task.wait(5)
+        local t1 = TweenService:Create(frame, TweenInfo.new(0.6, Enum.EasingStyle.Quad), {BackgroundTransparency = 1})
+        local t2 = TweenService:Create(label, TweenInfo.new(0.5, Enum.EasingStyle.Quad), {TextTransparency = 1})
+        local t3 = TweenService:Create(bg, TweenInfo.new(0.5, Enum.EasingStyle.Quad), {BackgroundTransparency = 1})
+        t1:Play(); t2:Play(); t3:Play()
+        t1.Completed:Wait()
+        splashGui:Destroy()
+    end)
+end
+
+-- ======================
+-- 🎨 Main UI + HUD
+-- ======================
+function createUI()
+    -- jika GUI sudah ada, jangan duplikat
+    if player:FindFirstChild("PlayerGui") and player.PlayerGui:FindFirstChild("FierMiniFinal") then
+        return
+    end
+
+    local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+    gui.Name = "FierMiniFinal"
+    gui.ResetOnSpawn = false
+
+    -- Main UI
+    local frame = Instance.new("Frame", gui)
+    frame.Size = UDim2.new(0, 260, 0, 150)
+    frame.Position = UDim2.new(0, 30, 0, 100)
+    frame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+    frame.BackgroundTransparency = 0.15
+    frame.BorderSizePixel = 0
+    frame.ClipsDescendants = true
+    Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
+    makeDraggable(frame)
+
+    local title = Instance.new("TextLabel", frame)
+    title.Size = UDim2.new(1, 0, 0, 35)
+    title.BackgroundTransparency = 1
+    title.Text = "🔥 FIER MINI SAFE v2.7"
+    title.TextColor3 = Color3.fromRGB(255, 255, 255)
+    title.Font = Enum.Font.GothamBold
+    title.TextSize = 18
+
+    local btn = Instance.new("TextButton", frame)
+    btn.Size = UDim2.new(1, -30, 0, 45)
+    btn.Position = UDim2.new(0, 15, 0, 60)
+    btn.BackgroundColor3 = Color3.fromRGB(0, 200, 120)
+    btn.Text = "🚶 MULAI AUTO WALK"
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 16
+    btn.AutoButtonColor = false
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+
+    btn.MouseButton1Click:Connect(function()
+        if not _G.autoWalkEnabled then
+            autoWalk()
+        else
+            _G.autoWalkEnabled = false
+        end
+    end)
+
+    -- ⚡ HUD (draggable)
+    local hud = Instance.new("Frame", gui)
+    hud.Size = UDim2.new(0, 180, 0, 60)
+    hud.Position = UDim2.new(1, -200, 0, 20)
+    hud.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+    hud.BackgroundTransparency = 0.25
+    hud.BorderSizePixel = 0
+    Instance.new("UICorner", hud).CornerRadius = UDim.new(0, 8)
+    makeDraggable(hud)
+
+    local status = Instance.new("TextLabel", hud)
+    status.Size = UDim2.new(1, -10, 0, 25)
+    status.Position = UDim2.new(0, 5, 0, 5)
+    status.BackgroundTransparency = 1
+    status.Text = "Auto Walk: OFF"
+    status.TextColor3 = Color3.fromRGB(255, 255, 255)
+    status.Font = Enum.Font.Gotham
+    status.TextSize = 14
+    status.TextXAlignment = Enum.TextXAlignment.Left
+
+    local stage = Instance.new("TextLabel", hud)
+    stage.Size = UDim2.new(1, -10, 0, 25)
+    stage.Position = UDim2.new(0, 5, 0, 30)
+    stage.BackgroundTransparency = 1
+    stage.Text = "Stage: 0"
+    stage.TextColor3 = Color3.fromRGB(200, 200, 200)
+    stage.Font = Enum.Font.Gotham
+    stage.TextSize = 14
+    stage.TextXAlignment = Enum.TextXAlignment.Left
+
+    -- 🔄 Update HUD
+    RunService.Heartbeat:Connect(function()
+        if status and stage then
+            status.Text = "Auto Walk: " .. (_G.autoWalkEnabled and "ON ✅" or "OFF ❌")
+            stage.Text = "Stage: " .. tostring(_G.lastStage)
+        end
+    end)
+end
+
+-- ======================
+-- 🔄 Respawn
+-- ======================
+player.CharacterAdded:Connect(function(char)
+    task.wait(1)
+    local cp = checkpoints:FindFirstChild(tostring(_G.lastStage))
+    if cp then
+        char:WaitForChild("HumanoidRootPart").CFrame = CFrame.new(cp.Position + Vector3.new(0, 5, 0))
+    end
+    godMode(char)
+    createUI()
+end)
+
+-- ======================
+-- 🚀 Startup (tampilkan splash, lalu UI)
+-- ======================
+-- Tampilkan splash hanya sekali saat script diload
+pcall(function() showSplash() end)
+
+if player.Character then
+    godMode(player.Character)
+    -- delay UI sedikit agar splash muncul lebih smooth
+    task.delay(0.1, function() createUI() end)
+end
